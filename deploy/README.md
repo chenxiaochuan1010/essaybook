@@ -146,6 +146,18 @@ sudo /var/packages/Tailscale/target/bin/tailscale serve --bg http://127.0.0.1:30
 sudo bash deploy/tailscale-serve.sh
 ```
 
+> **报 `Access denied: serve config denied` 时**：`serve` 必须由 root 或 operator 执行。
+> 群晖上 `sudo` 的 PAM 偶尔不认密码，更稳的做法是把操作权一次性交给某个管理员账号：
+>
+> ```bash
+> sudo /var/packages/Tailscale/target/bin/tailscale set --operator=你的用户名
+> ```
+>
+> 之后这个账号直接跑 `tailscale serve ...` 即可免 sudo。校验：`tailscale debug prefs | grep OperatorUser`。
+> 群晖上建 root 任务的入口是「控制面板 → 任务计划 → 新增 → 用户定义的脚本」，
+> 用户选 `root`、计划选「手动」、命令填上面那条，保存后点「运行」。
+> 任务是临时的，跑完在「操作 → 删除」里删掉。
+
 ### 3. 查看状态
 
 ```bash
@@ -310,6 +322,17 @@ sudo /var/packages/Tailscale/target/bin/tailscale serve status
 
 `serve status` 里应该有 `(tailnet only)` 和 `proxy http://127.0.0.1:3000`。
 如果没有，重跑 `sudo bash deploy/tailscale-serve.sh`。
+
+**报 `Access denied: serve config denied` / `serve status` 也报权限错误**
+`serve` 由 tailscaled 管理，普通账号默认无权改配置。两种解法：
+用 root 执行（`sudo ... serve --bg ...`），或者一次性把操作权交给你的账号：
+
+```bash
+sudo /var/packages/Tailscale/target/bin/tailscale set --operator=你的用户名
+```
+
+`tailscale cert` 报 `Access denied: cert access denied` 是同一原因，设置 operator 后即消失；
+不过 `serve` 会自己向 Tailscale 申请证书，不需要手动跑 `tailscale cert`。
 
 **不装 Tailscale 用浏览器测 `ts.net` 打不开，是不是坏了？**
 不是。`serve` 只对 tailnet 内可见，客户端必须先装并连上 Tailscale。

@@ -56,6 +56,22 @@ echo "已连接。"
 echo "== 检查 serve 配置 =="
 serve_output="$("$TS" serve status 2>&1 || true)"
 
+if grep -qiE 'access denied|serve config denied' <<<"$serve_output"; then
+  cat >&2 <<EOF
+当前账号无权管理 serve 配置（$TS serve status 返回 Access denied）。
+
+两种解法，任选一种：
+  1) 用 root 跑本脚本：sudo bash $0
+  2) 一次性把操作权交给本账号（需要 root 执行一次）：
+     sudo $TS set --operator=$(id -un)
+     之后直接 bash $0 即可，免 sudo。
+
+群晖上建 root 任务的入口：控制面板 → 任务计划 → 新增 → 用户定义的脚本，
+用户选 root、计划选手动、命令填上面那条 sudo，保存后点「运行」，跑完删掉任务。
+EOF
+  exit 1
+fi
+
 if grep -qiE 'no serve config|not serving' <<<"$serve_output"; then
   serve_output=""
 fi

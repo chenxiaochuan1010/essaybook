@@ -296,6 +296,28 @@ sudo /usr/local/bin/docker-compose up -d --build
 
 升级后 `tailscale serve` 配置仍然有效，指向的还是 `127.0.0.1:3000`，不需要重配。
 
+### 从开发机同步代码（群晖没有 git 时）
+
+群晖自带的套件里通常**没有 `git` 命令**（目录里可能有 `.git` 但无法执行），
+所以不能在上面 `git pull`，要从开发机把文件推上去：
+
+```bash
+# 群晖默认关闭 SFTP 子系统，scp 必须加 -O 走传统协议，否则报
+# "subsystem request failed on channel 0"
+scp -O -i ~/.ssh/id_ed25519 apps/server/src/lib/auth.ts \
+  cxc@NAS-IP:/volume1/docker/essaybook/apps/server/src/lib/auth.ts
+
+scp -O -i ~/.ssh/id_ed25519 docker-compose.yml \
+  cxc@NAS-IP:/volume1/docker/essaybook/docker-compose.yml
+```
+
+Docker 属于 root，`cxc` 账号不在 docker 组，所以 compose 命令都要 `sudo`；
+可以用 `sudo -n true` 判断是否免密，否则需要在终端里手动输密码。
+
+只同步源码时**不要整目录覆盖**（`rsync --delete` 之类），
+`.env`、`data/` 和 NAS 上的本地改动会被冲掉；只推改动过的那几个文件更安全。
+推完再 `up -d --build`，Docker 层会因内容变化自动重建。
+
 ## 九、环境变量
 
 | 变量 | 默认值 | 说明 |
@@ -323,6 +345,9 @@ sudo /var/packages/Tailscale/target/bin/tailscale serve status
 `serve status` 里应该有 `(tailnet only)` 和 `proxy http://127.0.0.1:3000`。
 如果没有，重跑 `sudo bash deploy/tailscale-serve.sh`。
 
+Tailscale 一切正常却仍然打不开时，**优先怀疑代理软件劫持**，
+见下面的「代理软件劫持」一条——这是实际遇到过的最费解的一种。
+
 **报 `Access denied: serve config denied` / `serve status` 也报权限错误**
 `serve` 由 tailscaled 管理，普通账号默认无权改配置。两种解法：
 用 root 执行（`sudo ... serve --bg ...`），或者一次性把操作权交给你的账号：
@@ -337,6 +362,49 @@ sudo /var/packages/Tailscale/target/bin/tailscale set --operator=你的用户名
 **不装 Tailscale 用浏览器测 `ts.net` 打不开，是不是坏了？**
 不是。`serve` 只对 tailnet 内可见，客户端必须先装并连上 Tailscale。
 公开到互联网的是 `funnel`，本项目没有启用，也不应该启用。
+
+**Tailscale 已连接、NAS 也在线，但浏览器里 `ts.net` / `NAS-IP` 都打不开（代理软件劫持）**
+
+如果 Mac 上开着 Shadowrocket / Clash / Surge 这类代理软件，浏览器流量会先被它接管。
+默认规则把「不在中国 IP 段的地址」全部当作境外流量送去代理节点，而代理节点在公网，
+**进不了你家的 tailnet 和局域网**，于是请求返回 503，页面停在加载中。
+
+自查（终端里两条命令就能确认）：
+
+```bash
+# 1) 看系统代理和它的例外列表
+scutil --proxy
+
+# 2) 对比：直连能通、走代理不通，就是被劫持了
+curl --noproxy '*' -o /dev/null -w '直连 %{http_code}\n' https://NAS-NAME.<tailnet>.ts.net/
+curl -x http://127.0.0.1:1082 -o /dev/null -w '代理 %{http_code}\n' https://NAS-NAME.<tailnet>.ts.net/
+```
+
+例外列表里缺 `100.64.0.0/10`（Tailscale 地址段）和 `*.ts.net`，就是这个问题。
+
+修法：在代理软件的配置里加两处直连。以 Shadowrocket 为例，配置文件中：
+
+```ini
+[General]
+# 追加 Tailscale 地址段与 MagicDNS 域名
+skip-proxy = 192.168.0.0/16, 10.0.0.0/8, 172.16.0.0/12, localhost, *.local, captive.apple.com, 100.64.0.0/10, *.ts.net
+
+[Rule]
+# 必须放在 FINAL,PROXY 之前
+IP-CIDR,100.64.0.0/10,DIRECT,no-resolve
+DOMAIN-SUFFIX,ts.net,DIRECT
+GEOIP,CN,DIRECT
+FINAL,PROXY
+```
+
+改完在代理软件里重新选中该配置。验证：`scutil --proxy` 的例外列表里出现 `*.ts.net`
+和 `100.64.0.0/10`，浏览器能打开身份选择页。
+
+> **顺带一个 DNS 坑**：`ts.net` 域名只有 Tailscale 的 MagicDNS（`100.100.100.100`）能解析，
+> 阿里 / 腾讯等公共 DNS 会返回 NXDOMAIN。所以代理软件的 `dns-server` 不能接管 `ts.net`。
+> 上面的 `DOMAIN-SUFFIX,ts.net,DIRECT` 让查询走系统 DNS，问题即消失。
+> 注意 `curl -x` 是强制走代理、**不读** `skip-proxy` 例外，用它测直连规则会得到误判；
+> 要验证真实浏览器行为，看 `scutil --proxy` 或用浏览器实际打开。
 
 **局域网 `http://NAS-IP:3000` 打不开**
 检查 DSM 防火墙是否放行局域网到 TCP 3000、NAS 的 IP 是否变了、

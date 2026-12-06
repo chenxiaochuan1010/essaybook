@@ -1,18 +1,38 @@
-# 作文本部署说明（NAS 家庭内网）
+# 作文本部署说明（NAS 双入口）
 
-目标：服务只在家里 NAS 上运行，iPad / Mac 在同一个 Wi-Fi 下访问
-`http://NAS-IP:3000`，不依赖 VPN。默认不暴露到公网。
+目标：服务只跑在家里的 NAS 上，提供两个入口，共用同一份数据。
 
-> **安全边界**：应用没有 PIN。只在家里可信的 Wi-Fi 下使用，**不要把 3000 端口
-> 转发到公网**。需要出门访问时，再看第五节的 Tailscale 可选方案。
+- 家里：iPad / Mac 连家庭 Wi-Fi，直接打开 `http://NAS-IP:3000`，不需要开 Tailscale。
+- 外面：设备先连上 Tailscale（App 里 Connect），再打开
+  `https://NAS-NAME.<tailnet>.ts.net/`。
 
-## 一、需要准备
+两个入口是**同一个容器、同一个 SQLite**，不是两套部署。对外 HTTPS 由 `tailscale serve`
+反代到 `http://127.0.0.1:3000`，局域网直连不受影响。
+
+> **安全边界**：应用没有 PIN，边界是家庭 Wi-Fi + tailnet。
+> **不要在任何路由器上把 3000 端口转发到公网。** `tailscale serve` 只对 tailnet 内可见；
+> 公开到互联网是 `tailscale funnel`，本项目不用。
+
+## 一、两个入口对照
+
+| 场景 | 地址 | 是否需要 Tailscale | 说明 |
+| --- | --- | --- | --- |
+| 家里 | `http://NAS-IP:3000` | 不需要 | 连家庭 Wi-Fi 直连 NAS；HTTP，主屏幕图标是网页快捷方式 |
+| 外面 | `https://NAS-NAME.<tailnet>.ts.net/` | 需要，设备装 Tailscale App 并 Connect | `tailscale serve` 仅 tailnet 内可见；HTTPS，完整 PWA |
+
+- 两个入口读写同一个 `./data/essaybook.sqlite`，作文、版本、修订和稿费记录完全一致。
+- 家里入口不依赖 Tailscale：Tailscale 断开时，家里仍然能正常使用。
+- Cookie 按 origin 隔离，`http://NAS-IP:3000` 和 `https://NAS-NAME.<tailnet>.ts.net/`
+  各自独立登录，切换入口需要重新点一次身份。
+
+## 二、需要准备
 
 - 一台能跑 Docker 的 NAS（群晖、威联通、Unraid 或 Linux 小主机）
-- NAS 的局域网 IP 建议做 DHCP 保留，例如 `192.168.1.100`
-- 不需要 Tailscale
+- NAS 的局域网 IP 做 DHCP 保留，避免重启后地址变化（本文统一写作 `NAS-IP`）
+- NAS 上安装 Tailscale（Synology 套件），保持服务常驻
+- 不需要购买域名，不需要 Cloudflare，不需要 VPS
 
-## 二、首次部署
+## 三、首次部署（局域网入口）
 
 ### 0. 先跑预检
 
@@ -48,9 +68,14 @@ BACKUP_KEEP=30
 ```
 
 - `PUID` / `PGID`：运行容器的用户。用 `id` 查看；群晖常见 `1026:100`。
-- `LAN_BIND`：`0.0.0.0` 监听所有网卡；只想绑定局域网 IP 可改成 `192.168.1.100`。
-- `APP_PORT`：默认 3000。
-- `COOKIE_SECURE`：家庭内网 HTTP 用 `false`；以后切到 Tailscale HTTPS 时改 `true`。
+- `LAN_BIND`：保持 `0.0.0.0`，监听所有网卡，局域网和 `tailscale serve` 的回环代理
+  都能连上。不要改成 `127.0.0.1`。
+- `APP_PORT`：保持 `3000`。
+- `COOKIE_SECURE`：双入口下保持 `false`。
+  Cookie 的 `Secure` 标志只决定浏览器是否只在 HTTPS 下携带它：设为 `false` 时，
+  HTTP 和 HTTPS 都会带上，同一个容器能同时服务两个入口；设为 `true` 时，
+  浏览器在局域网 HTTP 下不会带 Cookie，会一直提示「请先选择身份」。
+  家庭 Wi-Fi 内用明文 HTTP 传输这个会话 Cookie，这是可接受的取舍。
 
 ### 2. 数据目录权限
 
@@ -81,33 +106,88 @@ curl -sS http://127.0.0.1:3000/api/health
 在 NAS 上：
 
 ```bash
-curl -sS http://192.168.1.100:3000/api/health
+curl -sS http://NAS-IP:3000/api/health
 ```
 
 在 Mac / iPad 的 Safari 打开：
 
 ```
-http://192.168.1.100:3000
+http://NAS-IP:3000
 ```
 
 如果打不开：
 
 - DSM 防火墙放行局域网到 TCP 3000
-- 确认 NAS 的 IP 没变（建议 DHCP 保留）
+- 确认 NAS 的 IP 没变（做了 DHCP 保留）
 - **不要在路由器上把 3000 转发到公网**
 
-## 三、iPad 上的使用
+## 四、开启 Tailscale 入口（serve）
 
-1. Safari 打开 `http://NAS-IP:3000`
-2. 点分享 → 「添加到主屏幕」
-3. 从主屏幕进入，第一次以小朋友身份进入会要求填名字
+NAS 上 Tailscale 的二进制在 `/var/packages/Tailscale/target/bin/tailscale`，下面都写全路径。
 
-> 说明：HTTP 下 Service Worker 不会注册，PWA 的离线壳不生效；应用仍然可以在线正常使用
-> （MVP 本来不做离线写作）。以后如果启用 Tailscale HTTPS，PWA 壳会自动生效。
+### 1. 确认已连接
 
-### 真机验收清单
+```bash
+sudo /var/packages/Tailscale/target/bin/tailscale status
+```
 
-- [ ] iPad Safari 打开 `http://NAS-IP:3000`，能进身份选择页
+能看到本机 `100.x.y.z` 和同一 tailnet 的其他设备，说明已登录并在线。
+如果提示未登录，先在 DSM 里打开 Tailscale 套件登录同一 tailnet。
+
+### 2. 开启 serve
+
+```bash
+sudo /var/packages/Tailscale/target/bin/tailscale serve --bg http://127.0.0.1:3000
+```
+
+`--bg` 表示放到后台常驻。也可以用项目里的幂等脚本：
+
+```bash
+sudo bash deploy/tailscale-serve.sh
+```
+
+### 3. 查看状态
+
+```bash
+sudo /var/packages/Tailscale/target/bin/tailscale serve status
+```
+
+输出类似：
+
+```
+https://NAS-NAME.<tailnet>.ts.net (tailnet only)
+|-- / proxy http://127.0.0.1:3000
+```
+
+`(tailnet only)` 表示只有登录同一个 tailnet、并且已经 Connect 的设备才能访问；
+没装 Tailscale 的浏览器打不开，这是预期行为。要公开到互联网需要 `tailscale funnel`，
+本项目不用。
+
+### 4. 管理台设置（一次性）
+
+- DNS → 启用 **MagicDNS**，这样能用 `NAS-NAME.<tailnet>.ts.net` 而不是 IP。
+- DNS → 启用 **HTTPS Certificates**，`serve` 才会签发 HTTPS 证书。
+- Machines → 找到这台 NAS → **Disable key expiry**，避免 tailnet 密钥过期后入口失效。
+- 给 NAS 做 **DHCP 保留**，保证家里入口的 `NAS-IP` 稳定。
+
+### 5. 停掉 serve
+
+```bash
+sudo /var/packages/Tailscale/target/bin/tailscale serve reset
+```
+
+停掉后不影响局域网 `http://NAS-IP:3000`。
+
+## 五、验收清单
+
+- [ ] 家里：关掉 Tailscale，打开 `http://NAS-IP:3000`，能进身份选择页
+- [ ] 外面：手机开蜂窝、关 Wi-Fi，Tailscale 保持连接，打开
+      `https://NAS-NAME.<tailnet>.ts.net/`，能进身份选择页
+- [ ] 两个入口看到的是同一批作文（家里新建，外面能读到）
+- [ ] 家里入口在 Tailscale 断开时仍然可用
+
+iPad 功能验收（家里 / 外面任选一个入口）：
+
 - [ ] 第一次以小朋友身份进入，能填写名字
 - [ ] 中文输入法：拼音、候选词、标点、长按选词、撤销都正常
 - [ ] 空白正文点一下会自动出现首行缩进，回车后下一段也缩进
@@ -122,7 +202,19 @@ http://192.168.1.100:3000
 - [ ] 暗色主题在 iPad 上对比度正常，成品纸面仍是浅色
 - [ ] 删除 → 回收站恢复；爸妈能彻底删除
 
-## 四、数据与备份
+## 六、iPad 上的使用
+
+1. Safari 打开对应入口
+2. 点分享 → 「添加到主屏幕」
+3. 从主屏幕进入，第一次以小朋友身份进入会要求填名字
+
+- 可以放两个主屏幕图标：一个指向 `http://NAS-IP:3000`（家里），
+  一个指向 `https://NAS-NAME.<tailnet>.ts.net/`（外面）。
+- Cookie 按 origin 隔离：在两个入口之间切换，需要重新点一次身份。
+- HTTP 下 Service Worker 不会注册，家里图标只是网页快捷方式；
+  HTTPS 下才是完整 PWA。应用本来不做离线写作，在线使用不受影响。
+
+## 七、数据与备份
 
 容器里的 `/app/data` 挂载到宿主机的 `./data`，里面主要有：
 
@@ -133,6 +225,8 @@ data/
 └── backups/                # 数据库快照
     └── essaybook-2026-11-01T01-12-52-433Z-auto.sqlite
 ```
+
+两个入口读写的是同一个数据库文件，备份一次即可覆盖两边。
 
 - 服务每 24 小时自动做一次一致性快照（`VACUUM INTO`，不需要停服），保留最近 30 份。
 - 设置页可以随时「立即备份」，并查看备份列表。
@@ -178,31 +272,7 @@ node scripts/check-backup.mjs "/Volumes/docker/essaybook/data/backups/essaybook-
 sqlite3 data/backups/essaybook-xxxx-auto.sqlite 'PRAGMA integrity_check;'
 ```
 
-## 五、可选：以后想在外网访问
-
-如果以后需要出门也能用，可以再装 Tailscale；家庭内网模式不用改端口绑定。
-
-1. 安装 Synology 版 Tailscale（DSM 7 / x86_64）
-2. 登录同一个 tailnet，关闭这台 NAS 的 key 过期
-3. 管理台 → DNS → 启用 MagicDNS 和 HTTPS Certificates
-4. `.env` 改成 `COOKIE_SECURE=true`，重启容器
-5. 提供 HTTPS：
-
-```bash
-sudo /var/packages/Tailscale/target/bin/tailscale serve --bg http://127.0.0.1:3000
-sudo /var/packages/Tailscale/target/bin/tailscale serve status
-```
-
-会得到 `https://nas-name.<tailnet>.ts.net/`。注意：改成 `COOKIE_SECURE=true` 后，
-局域网 HTTP 地址将无法登录，日常请使用 Tailscale HTTPS 地址。
-
-想停掉 Tailscale 代理：
-
-```bash
-sudo /var/packages/Tailscale/target/bin/tailscale serve --https=443 off
-```
-
-## 六、升级
+## 八、升级
 
 ```bash
 cd /volume1/docker/essaybook
@@ -212,28 +282,51 @@ sudo /usr/local/bin/docker-compose up -d --build
 
 数据库结构变更会在启动时自动执行 `CREATE TABLE IF NOT EXISTS`；升级前建议先在设置页点一次「立即备份」。
 
-## 七、环境变量
+升级后 `tailscale serve` 配置仍然有效，指向的还是 `127.0.0.1:3000`，不需要重配。
+
+## 九、环境变量
 
 | 变量 | 默认值 | 说明 |
 | --- | --- | --- |
 | `PUID` / `PGID` | `1000` / `1000` | 容器运行用户；群晖常见 `1026` / `100`，用 `id` 确认 |
-| `LAN_BIND` | `0.0.0.0` | 监听地址；可改成 NAS 的局域网 IP |
+| `LAN_BIND` | `0.0.0.0` | 监听地址；双入口下保持 `0.0.0.0` |
 | `APP_PORT` | `3000` | 宿主机端口 |
-| `COOKIE_SECURE` | 生产环境为 `true` | 家庭 HTTP 用 `false`；Tailscale HTTPS 用 `true` |
+| `COOKIE_SECURE` | 生产环境为 `true` | 双入口保持 `false`：HTTP 和 HTTPS 都能带 Cookie |
 | `TZ` | `Asia/Shanghai` | 时区，影响「今日稿费」的日期边界 |
 | `BACKUP_INTERVAL_HOURS` | `24` | 自动备份间隔，设为 `0` 关闭 |
 | `BACKUP_KEEP` | `30` | 保留多少份自动备份 |
 | `BACKUP_DISABLED` | `false` | 设为 `true` 完全关闭自动备份 |
 
-## 八、常见问题
+## 十、故障排查与常见问题
+
+**`https://NAS-NAME.<tailnet>.ts.net/` 打不开**
+先确认要访问的设备装了 Tailscale App 并且已 Connect、登录的是同一个 tailnet；
+再在 NAS 上检查：
+
+```bash
+sudo /var/packages/Tailscale/target/bin/tailscale status
+sudo /var/packages/Tailscale/target/bin/tailscale serve status
+```
+
+`serve status` 里应该有 `(tailnet only)` 和 `proxy http://127.0.0.1:3000`。
+如果没有，重跑 `sudo bash deploy/tailscale-serve.sh`。
+
+**不装 Tailscale 用浏览器测 `ts.net` 打不开，是不是坏了？**
+不是。`serve` 只对 tailnet 内可见，客户端必须先装并连上 Tailscale。
+公开到互联网的是 `funnel`，本项目没有启用，也不应该启用。
+
+**局域网 `http://NAS-IP:3000` 打不开**
+检查 DSM 防火墙是否放行局域网到 TCP 3000、NAS 的 IP 是否变了、
+`sudo /usr/local/bin/docker-compose ps` 里容器是否 `Up`。
 
 **打开页面一直停在「正在连接家里的书架」**
 检查 NAS 上的容器是否在运行；在 NAS 上 `curl http://127.0.0.1:3000/api/health`
 看服务本身是否正常；再检查 Mac/iPad 是否和 NAS 在同一个 Wi-Fi、NAS 的 IP 是否变了。
 
 **能打开页面，但一操作就提示「请先选择身份」**
-Cookie 的 Secure 设置和访问协议不匹配。HTTP 访问时 `.env` 里 `COOKIE_SECURE=false`；
-HTTPS 访问时改成 `true`，然后 `docker-compose up -d` 重启容器。
+Cookie 的 Secure 设置和访问协议不匹配。双入口请把 `.env` 里 `COOKIE_SECURE`
+设为 `false`，然后 `docker-compose up -d` 重启容器。
+如果设成了 `true`，局域网 HTTP 入口就带不上 Cookie。
 
 **iPad 上写作时中文输入有问题吗？**
 编辑器用的是原生 `textarea`，中文输入法在 iPad Safari 上最稳；没有使用 contenteditable。
@@ -244,6 +337,11 @@ HTTPS 访问时改成 `true`，然后 `docker-compose up -d` 重启容器。
 
 **想换端口**
 修改 `.env` 的 `APP_PORT`，例如 `8080`，然后重启容器；访问 `http://NAS-IP:8080`。
+同时要改 `tailscale serve` 的目标：
+
+```bash
+sudo /var/packages/Tailscale/target/bin/tailscale serve --bg http://127.0.0.1:8080
+```
 
 **局域网里其他人能看到吗？**
 会。应用没有 PIN，能连到家里 Wi-Fi 的设备都能打开并切换身份。建议：

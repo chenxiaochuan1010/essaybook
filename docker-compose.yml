@@ -7,9 +7,11 @@ services:
     container_name: essaybook
     restart: unless-stopped
 
-    # 家庭内网模式：监听 NAS 的局域网地址，iPad/Mac 直接访问 http://NAS-IP:3000。
+    # 双入口：监听 NAS 的局域网地址，iPad/Mac 在家里直接访问 http://NAS-IP:3000；
+    # 在外走 tailscale serve 反代到 http://127.0.0.1:3000，得到 https://NAS-NAME.<tailnet>.ts.net/。
+    # 两者可以并存，读写同一份 ./data/essaybook.sqlite，不是两套部署。
     # 不要把 3000 端口转发到公网；当前没有 PIN，任何能连到 NAS 的设备都能访问。
-    # 想只绑定某个网卡时，在 .env 里设 LAN_BIND=192.168.1.100（并给 NAS 做 DHCP 保留）。
+    # 保持 LAN_BIND=0.0.0.0，局域网直连和 serve 的回环代理都能连上。
     user: '${PUID:-1000}:${PGID:-1000}'
     ports:
       - '${LAN_BIND:-0.0.0.0}:${APP_PORT:-3000}:3000'
@@ -20,7 +22,8 @@ services:
     environment:
       NODE_ENV: production
       TZ: ${TZ:-Asia/Shanghai}
-      # 家庭内网用 HTTP 时设 false；如果以后用 Tailscale HTTPS，改成 true。
+      # 双入口保持 false：同一个容器同时服务局域网 HTTP 和 Tailscale HTTPS，
+      # Cookie 不带 Secure 标志，两种协议都会携带；设成 true 会让局域网 HTTP 登录失效。
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
       # 每 24 小时自动备份一次，保留最近 30 份自动备份。
       BACKUP_INTERVAL_HOURS: ${BACKUP_INTERVAL_HOURS:-24}

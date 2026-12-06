@@ -62,8 +62,8 @@
 - **原生 `textarea`**：iPad Safari 上中文输入法最稳，不用 contenteditable。
 - **服务端 SQLite**：正文先落到 NAS，不依赖浏览器 localStorage，换设备/清缓存不丢稿。
 - **不可变版本**：提交审阅、合并、恢复都生成新版本，永远不覆盖历史。
-- **家庭内网优先**：服务跑在 NAS 上，iPad/Mac 在同一 Wi-Fi 直接访问；需要出门时再开 Tailscale。
-- **没有 PIN**：靠家庭网络边界；不要把端口暴露到公网。
+- **双入口**：服务跑在 NAS 上；家里 iPad/Mac 在同一 Wi-Fi 直连 `http://NAS-IP:3000`，出门时设备连上 Tailscale 走 `tailscale serve` 的 HTTPS 入口，共用同一份数据。
+- **没有 PIN**：靠家庭 Wi-Fi + tailnet 边界；不要把端口暴露到公网。
 - **成品是纸**：衬线、暖白纸面、红印章，和工具界面区分开；稿费是给小朋友的仪式感。
 - **无离线写作**：MVP 明确不做离线，所有保存都落在 NAS。
 
@@ -108,8 +108,9 @@ npm start          # 由后端直接托管 apps/web/dist
 
 部署到家里的 NAS：见 [deploy/README.md](deploy/README.md)。
 
-- 默认是家庭内网模式：`http://NAS-IP:3000`
-- 出门需要访问时，可选用 Tailscale 提供 HTTPS
+- 双入口，同一份数据：
+  - 家里：`http://NAS-IP:3000`，连家庭 Wi-Fi 直连，不需要 Tailscale
+  - 外面：`https://NAS-NAME.<tailnet>.ts.net/`，设备先连上 Tailscale，由 `tailscale serve` 提供 HTTPS
 - 不要把 3000 端口转发到公网；应用没有 PIN
 
 ## 数据与隐私
@@ -154,7 +155,7 @@ data/            本地运行时数据（gitignore）
 - 不做实时协作
 - 不支持图片 / 富文本
 - 单家庭、三个固定身份；没有 PIN
-- 家庭内网 HTTP 下，PWA 的 Service Worker 不生效（应用仍可在线使用）
+- 家里 HTTP 入口下 PWA 的 Service Worker 不生效，只有 Tailscale HTTPS 入口是完整 PWA（应用仍可在线使用）
 - 成品打印走浏览器「打印 → 存为 PDF」
 
 ## License

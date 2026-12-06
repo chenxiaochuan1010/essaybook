@@ -9,3 +9,4 @@ artifacts/
 apps/server/data/
 apps/web/dist/
 coverage/
+.commandcode/

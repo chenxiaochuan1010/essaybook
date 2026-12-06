@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import type { FastifyReply } from 'fastify';
+import type { FastifyReply, FastifyRequest } from 'fastify';
 import { db, nowIso } from '../db/index.js';
 import { newId } from './ids.js';
 
@@ -78,10 +78,32 @@ export function destroySession(token: string): void {
   db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(hashToken(token));
 }
 
+/**
+ * tailscale serve 反代到 127.0.0.1:3000 时会带上 X-Forwarded-Proto。
+ * 容器里没有配 trustProxy，request.protocol 拿到的永远是 http，
+ * 所以这里显式看一层转发头：只用来决定 Cookie 的 Secure 标志，不参与任何鉴权。
+ */
+function requestIsHttps(request: FastifyRequest): boolean {
+  if (request.protocol === 'https') return true;
+  const forwarded = request.headers['x-forwarded-proto'];
+  const value = Array.isArray(forwarded) ? forwarded[0] : forwarded;
+  return value?.split(',')[0]?.trim().toLowerCase() === 'https';
+}
+
+/**
+ * 双入口下同一个容器同时服务 HTTP（家里）和 HTTPS（tailscale serve）。
+ * 默认按请求协议自动决定：HTTPS 入口带 Secure，HTTP 入口不带，两边都能登录。
+ * COOKIE_SECURE 设成 true / false 可以强制覆盖。
+ */
+function resolveSecure(request: FastifyRequest): boolean {
+  const override = process.env.COOKIE_SECURE;
+  if (override === 'true') return true;
+  if (override === 'false') return false;
+  return requestIsHttps(request);
+}
+
 export function setSessionCookie(reply: FastifyReply, token: string): void {
-  const secure =
-    process.env.COOKIE_SECURE === 'true' ||
-    (process.env.NODE_ENV === 'production' && process.env.COOKIE_SECURE !== 'false');
+  const secure = resolveSecure(reply.request);
 
   reply.setCookie(SESSION_COOKIE, token, {
     path: '/',
@@ -93,5 +115,10 @@ export function setSessionCookie(reply: FastifyReply, token: string): void {
 }
 
 export function clearSessionCookie(reply: FastifyReply): void {
-  reply.clearCookie(SESSION_COOKIE, { path: '/' });
+  reply.clearCookie(SESSION_COOKIE, {
+    path: '/',
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: resolveSecure(reply.request),
+  });
 }

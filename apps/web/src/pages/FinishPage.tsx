@@ -1,12 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
+import type { CSSProperties } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../lib/api';
 import { documentTitle, formatDateLong, formatMoney } from '../lib/format';
+import { coverTone } from '../lib/visual';
+import { CoverMotif, SparkleIcon } from '../components/Doodles';
 
 /**
- * 成品页：把作文排版成一张纸，首屏用打字机效果逐字显示，
- * 完成后盖上「已完稿」印章，并结算按字数计算的稿费。
+ * 成品页：一本摊开的彩色作文本。
+ * 第一次从修订页过来时，封面合着出现、翻开，正文一页页浮现，
+ * 最后把稿费单轻轻放到桌上。
  */
 export function FinishPage() {
   const { id } = useParams();
@@ -27,50 +31,32 @@ export function FinishPage() {
     enabled: document?.status === 'final',
   });
 
-  const [animating, setAnimating] = useState(
-    Boolean((location.state as { celebrate?: boolean } | null)?.celebrate),
-  );
-  const [visibleCount, setVisibleCount] = useState(0);
-
-  const chars = useMemo(
-    () => Array.from(document?.content ?? ''),
-    [document?.content],
-  );
-  const typingDuration = Math.min(5000, Math.max(3000, chars.length * 30));
-
-  useEffect(() => {
-    if (!animating) return;
-
-    const total = chars.length;
-    if (total === 0) {
-      setAnimating(false);
-      return;
-    }
-
+  const [celebrating, setCelebrating] = useState(() => {
+    const requested = Boolean(
+      (location.state as { celebrate?: boolean } | null)?.celebrate,
+    );
     const prefersReduced = window.matchMedia?.(
       '(prefers-reduced-motion: reduce)',
     ).matches;
-    if (prefersReduced) {
-      setAnimating(false);
+    return requested && !prefersReduced;
+  });
+
+  const paragraphs = useMemo(
+    () => (document?.content ?? '').split('\n'),
+    [document?.content],
+  );
+
+  useEffect(() => {
+    if (!celebrating || documentQuery.isLoading) return;
+
+    if (paragraphs.length === 0) {
+      setCelebrating(false);
       return;
     }
 
-    let frame = 0;
-    const start = performance.now();
-    const tick = (now: number) => {
-      const progress = Math.min(1, (now - start) / typingDuration);
-      setVisibleCount(Math.floor(progress * total));
-      if (progress < 1) {
-        frame = requestAnimationFrame(tick);
-      } else {
-        setVisibleCount(total);
-        setAnimating(false);
-      }
-    };
-
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [animating, chars.length, typingDuration]);
+    const timer = window.setTimeout(() => setCelebrating(false), 3600);
+    return () => window.clearTimeout(timer);
+  }, [celebrating, documentQuery.isLoading, paragraphs.length]);
 
   useEffect(() => {
     if (!location.state) return;
@@ -129,49 +115,98 @@ export function FinishPage() {
   }
 
   const publishedAt = document.publishedAt ?? document.updatedAt;
-  const typing = animating;
-  const shownText = chars
-    .slice(0, typing ? Math.min(visibleCount, chars.length) : chars.length)
-    .join('');
   const rate = statsQuery.data?.stats.rateCentsPerChar ?? 1;
   const feeCents = document.publishFeeCents ?? document.wordCount.chars * rate;
   const todayFee = statsQuery.data?.stats.today.feeCents ?? feeCents;
   const todayPieces = statsQuery.data?.stats.today.pieces;
+  const cover = coverTone(document.id);
+  const publishNumber = document.publishNumber ?? 1;
+  const title = documentTitle(document.title);
 
   return (
-    <div className={`finish-page ${typing ? 'is-celebrating' : ''}`}>
+    <div
+      className={`finish-page cover-${cover} ${celebrating ? 'is-celebrating' : ''}`}
+    >
       <div className="finish-stage">
-        <div className="paper-output">
-          <article className="finished-sheet">
-            {!typing && (
-              <div className="sheet-seal" aria-label="已完稿">
-                <span>已完稿</span>
+        <div className="finish-book">
+          <div className="finish-cover-side" aria-hidden="true">
+            <span className="finish-cover-spine" />
+            <span className="finish-cover-side-brand">作文本</span>
+            <span className="finish-cover-emblem">
+              <CoverMotif tone={cover} />
+            </span>
+            <span className="finish-foil">
+              <SparkleIcon />
+              完稿
+            </span>
+            <span className="finish-cover-side-number">第 {publishNumber} 篇</span>
+          </div>
+
+          <div className="finish-paper">
+            <article className="finished-sheet">
+              <header className="sheet-header">
+                <span className="sheet-kicker">成 品</span>
+                <h1 className="sheet-title">{title}</h1>
+                <p className="sheet-meta">
+                  {document.ownerName} · {formatDateLong(publishedAt)} ·{' '}
+                  {document.wordCount.chars} 字
+                </p>
+              </header>
+
+              <div className="sheet-rule" />
+
+              <div className="sheet-body">
+                {paragraphs.map((paragraph, index) => (
+                  <p
+                    className="sheet-paragraph"
+                    key={`${index}-${paragraph.slice(0, 8)}`}
+                    style={
+                      {
+                        '--line-index': Math.min(index, 12),
+                      } as CSSProperties
+                    }
+                  >
+                    {paragraph || ' '}
+                  </p>
+                ))}
               </div>
-            )}
 
-            <header className="sheet-header">
-              <h1 className="sheet-title">{documentTitle(document.title)}</h1>
-              <p className="sheet-meta">
-                {document.ownerName} · {formatDateLong(publishedAt)} ·{' '}
-                {document.wordCount.chars} 字
-              </p>
-            </header>
+              <footer className="sheet-footer">
+                <SparkleIcon className="sheet-footer-sparkle" />
+                作文本 · 第 {publishNumber} 篇
+              </footer>
+            </article>
+          </div>
 
-            <div className="sheet-rule" />
-
-            <div className="sheet-body">
-              {shownText}
-              {typing && <span className="type-caret" aria-hidden="true" />}
+          {celebrating && (
+            <div className="finish-cover-overlay" aria-hidden="true">
+              <div className="finish-cover-face">
+                <span className="finish-cover-spine" />
+                <span className="finish-cover-brand">作文本</span>
+                <h2 className="finish-cover-title">{title}</h2>
+                <span className="finish-cover-motif">
+                  <CoverMotif tone={cover} />
+                </span>
+                <span className="finish-foil finish-foil-cover">
+                  <SparkleIcon />
+                  完稿
+                </span>
+                <span className="finish-cover-meta">
+                  {document.ownerName} · {document.wordCount.chars} 字
+                </span>
+              </div>
+              <div className="finish-cover-inside">
+                <span className="finish-cover-inside-mark">作</span>
+                <span className="finish-cover-inside-note">
+                  写完了，真了不起。
+                </span>
+              </div>
             </div>
-
-            <footer className="sheet-footer">
-              作文本 · 第 {document.publishNumber ?? 1} 篇
-            </footer>
-          </article>
+          )}
         </div>
       </div>
 
-      {!typing && (
+      {!celebrating && (
         <>
           <div className="fee-card" aria-live="polite">
             <div className="fee-main">
@@ -218,14 +253,8 @@ export function FinishPage() {
         <div className="inline-error">{(reopen.error as Error).message}</div>
       )}
 
-      {typing && (
-        <button
-          className="skip-animation"
-          onClick={() => {
-            setVisibleCount(chars.length);
-            setAnimating(false);
-          }}
-        >
+      {celebrating && (
+        <button className="skip-animation" onClick={() => setCelebrating(false)}>
           跳过动画
         </button>
       )}

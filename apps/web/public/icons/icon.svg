@@ -1,32 +1,50 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="作文本">
   <defs>
-    <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#FFFDFA" />
-      <stop offset="1" stop-color="#F2ECE1" />
-    </linearGradient>
-    <linearGradient id="cover" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#3E6455" />
-      <stop offset="1" stop-color="#2F5144" />
-    </linearGradient>
+    <clipPath id="cover-clip">
+      <rect x="112" y="90" width="288" height="332" rx="44" />
+    </clipPath>
   </defs>
 
-  <rect width="512" height="512" rx="112" fill="#EEF1EC" />
+  <rect width="512" height="512" rx="112" fill="#FBF4E3" />
 
-  <rect x="120" y="86" width="272" height="340" rx="34" fill="url(#cover)" />
-  <rect x="120" y="86" width="56" height="340" rx="28" fill="#2A4A3E" opacity="0.55" />
+  <rect
+    x="112"
+    y="90"
+    width="288"
+    height="332"
+    rx="44"
+    fill="#F4795F"
+    stroke="#332D24"
+    stroke-width="14"
+  />
 
-  <rect x="196" y="126" width="172" height="260" rx="16" fill="url(#paper)" />
-
-  <g stroke="#D8CFBE" stroke-width="10" stroke-linecap="round">
-    <line x1="222" y1="178" x2="342" y2="178" />
-    <line x1="222" y1="222" x2="342" y2="222" />
-    <line x1="222" y1="266" x2="308" y2="266" />
+  <g clip-path="url(#cover-clip)">
+    <rect x="112" y="90" width="58" height="332" fill="#F6C85F" />
+    <rect x="160" y="90" width="10" height="332" fill="#332D24" opacity="0.14" />
   </g>
 
-  <g transform="translate(300 300) rotate(-18)">
-    <rect x="-16" y="-84" width="32" height="112" rx="14" fill="#B23A34" />
-    <rect x="-16" y="-84" width="32" height="26" rx="12" fill="#F8E5E2" />
-    <path d="M-16 28 L0 56 L16 28 Z" fill="#8A2F2A" />
-    <path d="M-5 40 L0 56 L5 40 Z" fill="#1F2A32" />
+  <rect
+    x="196"
+    y="130"
+    width="168"
+    height="252"
+    rx="18"
+    fill="#FFFDF6"
+    stroke="#332D24"
+    stroke-width="10"
+  />
+
+  <g stroke="#332D24" stroke-opacity="0.26" stroke-width="10" stroke-linecap="round">
+    <line x1="224" y1="180" x2="336" y2="180" />
+    <line x1="224" y1="222" x2="336" y2="222" />
+    <line x1="224" y1="264" x2="300" y2="264" />
   </g>
+
+  <path
+    d="M352 286c3 16 10 23 26 26-16 3-23 10-26 26-3-16-10-23-26-26 16-3 23-10 26-26Z"
+    fill="#F6C85F"
+    stroke="#332D24"
+    stroke-width="8"
+    stroke-linejoin="round"
+  />
 </svg>

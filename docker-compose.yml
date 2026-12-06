@@ -22,9 +22,10 @@ services:
     environment:
       NODE_ENV: production
       TZ: ${TZ:-Asia/Shanghai}
-      # 双入口保持 false：同一个容器同时服务局域网 HTTP 和 Tailscale HTTPS，
-      # Cookie 不带 Secure 标志，两种协议都会携带；设成 true 会让局域网 HTTP 登录失效。
-      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      # 双入口：同一个容器同时服务局域网 HTTP 和 Tailscale HTTPS。
+      # 不设置时由服务端按请求协议自动判断——HTTPS 入口带 Secure，HTTP 入口不带，
+      # 两边都能正常登录。确实需要强制时才在 .env 里设 true / false。
+      COOKIE_SECURE: ${COOKIE_SECURE:-}
       # 每 24 小时自动备份一次，保留最近 30 份自动备份。
       BACKUP_INTERVAL_HOURS: ${BACKUP_INTERVAL_HOURS:-24}
       BACKUP_KEEP: ${BACKUP_KEEP:-30}

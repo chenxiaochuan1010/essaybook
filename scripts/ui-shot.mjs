@@ -18,8 +18,16 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const args = process.argv.slice(2).filter((arg) => !arg.startsWith('--'));
 const loginArg = process.argv.find((arg) => arg.startsWith('--login='));
 const loginAs = loginArg ? loginArg.split('=')[1] : null;
+const thenArg = process.argv.find((arg) => arg.startsWith('--then='));
+const thenPath = thenArg ? thenArg.slice('--then='.length) : null;
+const sizeArg = process.argv.find((arg) => arg.startsWith('--size='));
+const [shotWidth, shotHeight] = (sizeArg ? sizeArg.slice('--size='.length) : '1100x1400')
+  .split('x')
+  .map(Number);
 const printMedia = process.argv.includes('--print');
-const darkTheme = process.argv.includes('--dark');
+const celebrate = process.argv.includes('--celebrate');
+const delayArg = process.argv.find((arg) => arg.startsWith('--delay='));
+const afterNavigateDelay = delayArg ? Number(delayArg.slice('--delay='.length)) : 1500;
 const targetPath = args[0] ?? '/';
 const outName = args[1] ?? 'shot';
 
@@ -109,8 +117,8 @@ const evaluate = async (expression) => {
 await send('Page.enable');
 await send('Runtime.enable');
 await send('Emulation.setDeviceMetricsOverride', {
-  width: 1100,
-  height: 1400,
+  width: shotWidth,
+  height: shotHeight,
   deviceScaleFactor: 2,
   mobile: false,
 });
@@ -137,9 +145,18 @@ if (loginAs) {
   await sleep(2500);
 }
 
-if (darkTheme) {
-  await evaluate(`document.documentElement.dataset.theme = 'dark'`);
-  await sleep(600);
+if (thenPath) {
+  await send('Page.navigate', { url: `${BASE}${thenPath}` });
+  await sleep(afterNavigateDelay);
+}
+
+if (celebrate) {
+  await evaluate(`(() => {
+    const state = { ...(history.state || {}), usr: { celebrate: true } };
+    history.replaceState(state, '', location.href);
+    location.reload();
+  })()`);
+  await sleep(afterNavigateDelay);
 }
 
 const body = await evaluate('document.body.innerText');

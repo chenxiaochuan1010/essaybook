@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api';
+import { EmptyShelfArt } from '../components/Doodles';
 
 /**
  * 小朋友第一次进入时的起名字页。只出现一次，之后可以在设置里修改。
@@ -27,6 +28,10 @@ export function OnboardingPage() {
         <div className="onboarding-brand">
           <span className="brand-mark brand-mark-large">作</span>
           <span>作文本</span>
+        </div>
+
+        <div className="onboarding-art" aria-hidden="true">
+          <EmptyShelfArt />
         </div>
 
         <h1>欢迎，小小作家</h1>

@@ -12,8 +12,8 @@ export default defineConfig({
         name: '作文本',
         short_name: '作文本',
         description: '家庭作文协作本：孩子写作，爸妈修订，孩子决定。',
-        theme_color: '#EEF1EC',
-        background_color: '#EEF1EC',
+        theme_color: '#FBF4E3',
+        background_color: '#FBF4E3',
         display: 'standalone',
         start_url: '/',
         icons: [

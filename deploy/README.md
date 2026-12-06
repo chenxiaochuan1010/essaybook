@@ -61,7 +61,7 @@ PUID=1000
 PGID=1000
 LAN_BIND=0.0.0.0
 APP_PORT=3000
-COOKIE_SECURE=false
+COOKIE_SECURE=
 TZ=Asia/Shanghai
 BACKUP_INTERVAL_HOURS=24
 BACKUP_KEEP=30
@@ -71,11 +71,11 @@ BACKUP_KEEP=30
 - `LAN_BIND`：保持 `0.0.0.0`，监听所有网卡，局域网和 `tailscale serve` 的回环代理
   都能连上。不要改成 `127.0.0.1`。
 - `APP_PORT`：保持 `3000`。
-- `COOKIE_SECURE`：双入口下保持 `false`。
-  Cookie 的 `Secure` 标志只决定浏览器是否只在 HTTPS 下携带它：设为 `false` 时，
-  HTTP 和 HTTPS 都会带上，同一个容器能同时服务两个入口；设为 `true` 时，
-  浏览器在局域网 HTTP 下不会带 Cookie，会一直提示「请先选择身份」。
-  家庭 Wi-Fi 内用明文 HTTP 传输这个会话 Cookie，这是可接受的取舍。
+- `COOKIE_SECURE`：**留空即可**，服务端会按请求协议自动判断。
+  `tailscale serve` 反代会带 `X-Forwarded-Proto: https`，HTTPS 入口的 Cookie 自动带
+  `Secure`；局域网 HTTP 入口不带，两个入口都能正常登录。
+  只有需要强制时才填 `true` / `false`：填 `true` 会让局域网 HTTP 入口一直提示
+  「请先选择身份」，填 `false` 则 HTTPS 入口失去 `Secure` 保护。
 
 ### 2. 数据目录权限
 
@@ -209,9 +209,9 @@ iPad 功能验收（家里 / 外面任选一个入口）：
 - [ ] 「添加到主屏幕」后全屏运行，状态栏颜色正常
 - [ ] 孩子提交审阅 → 爸爸修订 → 妈妈修订 → 孩子逐条处理
 - [ ] 冲突提示能二选一，完成后能生成成品
-- [ ] 成品打字机动画、跳过、打印 / 存 PDF 都正常
+- [ ] 成品成书展开动画、跳过、打印 / 存 PDF 都正常
 - [ ] 稿费申请 → 爸妈确认 → 未结算清零、累计增加、历史记录有结算人
-- [ ] 暗色主题在 iPad 上对比度正常，成品纸面仍是浅色
+- [ ] 成品纸面在 iPad 上保持浅色纸张效果
 - [ ] 删除 → 回收站恢复；爸妈能彻底删除
 
 ## 六、iPad 上的使用
@@ -303,7 +303,7 @@ sudo /usr/local/bin/docker-compose up -d --build
 | `PUID` / `PGID` | `1000` / `1000` | 容器运行用户；群晖常见 `1026` / `100`，用 `id` 确认 |
 | `LAN_BIND` | `0.0.0.0` | 监听地址；双入口下保持 `0.0.0.0` |
 | `APP_PORT` | `3000` | 宿主机端口 |
-| `COOKIE_SECURE` | 生产环境为 `true` | 双入口保持 `false`：HTTP 和 HTTPS 都能带 Cookie |
+| `COOKIE_SECURE` | 留空（自动判断） | 留空时按请求协议决定 `Secure`：HTTPS 带、HTTP 不带；填 `true` / `false` 则强制 |
 | `TZ` | `Asia/Shanghai` | 时区，影响「今日稿费」的日期边界 |
 | `BACKUP_INTERVAL_HOURS` | `24` | 自动备份间隔，设为 `0` 关闭 |
 | `BACKUP_KEEP` | `30` | 保留多少份自动备份 |
@@ -347,9 +347,9 @@ sudo /var/packages/Tailscale/target/bin/tailscale set --operator=你的用户名
 看服务本身是否正常；再检查 Mac/iPad 是否和 NAS 在同一个 Wi-Fi、NAS 的 IP 是否变了。
 
 **能打开页面，但一操作就提示「请先选择身份」**
-Cookie 的 Secure 设置和访问协议不匹配。双入口请把 `.env` 里 `COOKIE_SECURE`
-设为 `false`，然后 `docker-compose up -d` 重启容器。
-如果设成了 `true`，局域网 HTTP 入口就带不上 Cookie。
+先看 `.env` 里的 `COOKIE_SECURE`：留空时服务端会自动按协议匹配，一般不会出这个问题。
+如果之前手填了 `true`，局域网 HTTP 入口就带不上 Cookie——把它清空（`COOKIE_SECURE=`）
+或删掉这一行，再 `docker-compose up -d` 重启容器。
 
 **iPad 上写作时中文输入有问题吗？**
 编辑器用的是原生 `textarea`，中文输入法在 iPad Safari 上最稳；没有使用 contenteditable。

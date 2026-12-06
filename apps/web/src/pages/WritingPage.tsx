@@ -5,6 +5,7 @@ import { countWords } from '@essaybook/core';
 import { api } from '../lib/api';
 import { documentTitle } from '../lib/format';
 import { getIndentPreference } from '../lib/preferences';
+import { coverTone } from '../lib/visual';
 import { Editor } from '../components/Editor';
 import { StatusBadge } from '../components/StatusBadge';
 import { Modal } from '../components/Modal';
@@ -236,7 +237,7 @@ export function WritingPage() {
   }
 
   return (
-    <div className="writing-page">
+    <div className={`writing-page cover-${coverTone(document.id)}`}>
       <header className="writing-header">
         <button className="icon-button" onClick={() => navigate('/')} aria-label="回到书架">
           ←
@@ -253,9 +254,7 @@ export function WritingPage() {
           />
           <div className="writing-subline">
             <StatusBadge document={document} />
-            <span>{wordCount.chars} 字</span>
-            <span className="dot">·</span>
-            <span>含标点 {wordCount.charsWithPunctuation}</span>
+            <span className="word-chip">{wordCount.chars} 字</span>
             {!locked && (
               <span className={`save-state save-${saveIndicator}`}>
                 {saveIndicator === 'saving' && '保存中…'}

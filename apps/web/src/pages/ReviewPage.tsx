@@ -5,6 +5,7 @@ import { buildChanges, countWords } from '@essaybook/core';
 import { api } from '../lib/api';
 import { documentTitle, formatRelative } from '../lib/format';
 import { getIndentPreference } from '../lib/preferences';
+import { coverTone } from '../lib/visual';
 import { Avatar } from '../components/Avatar';
 import { Editor } from '../components/Editor';
 import { Modal } from '../components/Modal';
@@ -134,7 +135,7 @@ export function ReviewPage() {
   const submitted = Boolean(ownSubmission);
 
   return (
-    <div className="writing-page review-page">
+    <div className={`writing-page review-page cover-${coverTone(document.id)}`}>
       <header className="writing-header">
         <button
           className="icon-button"

@@ -5,10 +5,7 @@ import { api } from '../lib/api';
 import { formatBytes, formatDateTime } from '../lib/format';
 import {
   getIndentPreference,
-  getThemePreference,
   setIndentPreference,
-  setThemePreference,
-  type ThemePreference,
 } from '../lib/preferences';
 import { Avatar } from '../components/Avatar';
 import { Modal } from '../components/Modal';
@@ -20,7 +17,6 @@ export function SettingsPage() {
   const profiles = useQuery({ queryKey: ['profiles'], queryFn: api.profiles });
   const backups = useQuery({ queryKey: ['backups'], queryFn: api.backups });
   const [indent, setIndent] = useState(getIndentPreference);
-  const [theme, setTheme] = useState<ThemePreference>(getThemePreference);
   const [showSwitch, setShowSwitch] = useState(false);
   const [showRename, setShowRename] = useState(false);
   const [nameDraft, setNameDraft] = useState('');
@@ -54,11 +50,6 @@ export function SettingsPage() {
     const next = !indent;
     setIndent(next);
     setIndentPreference(next);
-  }
-
-  function chooseTheme(next: ThemePreference) {
-    setTheme(next);
-    setThemePreference(next);
   }
 
   return (
@@ -119,41 +110,6 @@ export function SettingsPage() {
             aria-checked={indent}
           >
             <span />
-          </button>
-        </div>
-      </section>
-
-      <section className="panel settings-section">
-        <h2>外观</h2>
-        <p className="settings-hint">选一个你喜欢的颜色。</p>
-        <div className="theme-options" role="radiogroup" aria-label="主题">
-          <button
-            type="button"
-            role="radio"
-            aria-checked={theme === 'light'}
-            className={`theme-option ${theme === 'light' ? 'is-active' : ''}`}
-            onClick={() => chooseTheme('light')}
-          >
-            <span className="theme-preview theme-preview-light" aria-hidden="true">
-              <span className="theme-preview-dot" />
-              <span className="theme-preview-line" />
-              <span className="theme-preview-line is-short" />
-            </span>
-            <span>明亮</span>
-          </button>
-          <button
-            type="button"
-            role="radio"
-            aria-checked={theme === 'dark'}
-            className={`theme-option ${theme === 'dark' ? 'is-active' : ''}`}
-            onClick={() => chooseTheme('dark')}
-          >
-            <span className="theme-preview theme-preview-dark" aria-hidden="true">
-              <span className="theme-preview-dot" />
-              <span className="theme-preview-line" />
-              <span className="theme-preview-line is-short" />
-            </span>
-            <span>暗色</span>
           </button>
         </div>
       </section>

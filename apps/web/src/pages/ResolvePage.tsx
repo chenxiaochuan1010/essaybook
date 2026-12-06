@@ -5,6 +5,7 @@ import { changesConflict } from '@essaybook/core';
 import { api } from '../lib/api';
 import type { ChangeView, ConflictPair, SubmissionView } from '../lib/types';
 import { documentTitle } from '../lib/format';
+import { coverTone } from '../lib/visual';
 import { Avatar } from '../components/Avatar';
 import { DiffPreview } from '../components/DiffPreview';
 import { ChangeCard } from '../components/ChangeCard';
@@ -206,7 +207,7 @@ export function ResolvePage() {
   }
 
   return (
-    <div className="resolve-page">
+    <div className={`resolve-page cover-${coverTone(document.id)}`}>
       <header className="resolve-header">
         <button
           className="icon-button"

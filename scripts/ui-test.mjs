@@ -179,7 +179,7 @@ async function clickModal(text) {
 
 async function clickInCard(title, selector) {
   const ok = await evaluate(`(() => {
-    const card = [...document.querySelectorAll('.document-card')]
+    const card = [...document.querySelectorAll('.book-card')]
       .find((node) => (node.innerText || '').includes(${JSON.stringify(title)}));
     if (!card) return false;
     const el = card.querySelector(${JSON.stringify(selector)});
@@ -391,10 +391,6 @@ assert(
   (await evaluate(`Boolean(document.querySelector('.skip-animation'))`)) === true,
   '打字过程中有跳过按钮',
 );
-assert(
-  (await evaluate(`Boolean(document.querySelector('.sheet-seal'))`)) === false,
-  '打字过程中印章还没盖下',
-);
 await screenshot('10-typewriter');
 
 await waitFor(
@@ -409,10 +405,15 @@ assert(sheetText.includes('秋天的傍晚'), '成品页包含标题');
 assert(sheetText.includes('像一条柔软的绸带'), '成品页包含合并后的正文');
 assert(sheetText.includes('第 1 篇'), '成品页包含第 1 篇编号');
 assert(
-  (await evaluate(`document.querySelector('.sheet-seal')?.innerText ?? ''`)).includes(
-    '已完稿',
+  (await evaluate(`document.querySelector('.finish-foil')?.innerText ?? ''`)).includes(
+    '完稿',
   ),
-  '成品页有「已完稿」印章',
+  '封面有「完稿」烫金',
+);
+assert(
+  (await evaluate(`Boolean(document.querySelector('.finished-sheet .sheet-seal'))`)) ===
+    false,
+  '内页不再出现印章',
 );
 await waitFor(`Boolean(document.querySelector('.fee-card'))`, '稿费卡片出现');
 const feeText = await evaluate(
@@ -445,7 +446,11 @@ await clickModal('生成成品');
 await waitFor(`Boolean(document.querySelector('.finish-page'))`, '再次进入成品页');
 await waitFor(`Boolean(document.querySelector('.skip-animation'))`, '再次播放打字动画');
 await clickText('跳过动画', '.skip-animation');
-await waitFor(`Boolean(document.querySelector('.sheet-seal'))`, '跳过动画后盖章');
+await waitFor(
+  `!document.querySelector('.finish-page')?.classList.contains('is-celebrating')`,
+  '跳过动画',
+);
+await waitFor(`Boolean(document.querySelector('.finish-foil'))`, '封面烫金标记出现');
 await waitFor(
   `document.querySelector('.finished-sheet')?.innerText.includes('后来我又补充了一句')`,
   '成品包含二次修改',
@@ -484,7 +489,7 @@ await waitFor(`Boolean(document.querySelector('.finish-page'))`, '再次进入�
 await clickText('返回书架', '.finish-actions button');
 await waitFor(`Boolean(document.querySelector('.shelf-hero'))`, '回到书架');
 await waitFor(
-  `[...document.querySelectorAll('.document-card')].some((card) => card.innerText.includes('已完成') && card.innerText.includes('第 1 篇'))`,
+  `[...document.querySelectorAll('.book-card')].some((card) => card.innerText.includes('已完成') && card.innerText.includes('第 1 篇'))`,
   '书架显示成品徽标和编号',
 );
 await screenshot('13-shelf-finished');
@@ -507,7 +512,7 @@ console.log('10. 小朋友删除成品，再从回收站恢复');
 await clickInCard(title, '.card-delete');
 await clickModal('删除');
 await waitFor(
-  `![...document.querySelectorAll('.document-card')].some((card) => card.innerText.includes(${JSON.stringify(title)}))`,
+  `![...document.querySelectorAll('.book-card')].some((card) => card.innerText.includes(${JSON.stringify(title)}))`,
   '成品卡片从书架消失',
 );
 await screenshot('14-shelf-after-delete');
@@ -515,18 +520,7 @@ await screenshot('14-shelf-after-delete');
 await clickText('设置', '.topbar-actions button');
 await waitFor(`Boolean(document.querySelector('.settings-page'))`, '设置页');
 
-console.log('10.1 切换暗色主题');
-await clickText('暗色', '.theme-option');
-await waitFor(
-  `document.documentElement.dataset.theme === 'dark'`,
-  '暗色主题生效',
-);
-await screenshot('15a-settings-dark');
-await clickText('明亮', '.theme-option');
-await waitFor(
-  `document.documentElement.dataset.theme === 'light'`,
-  '恢复明亮主题',
-);
+await screenshot('15a-settings');
 
 await clickText('打开回收站');
 await waitFor(
@@ -540,9 +534,9 @@ assert(
   '小朋友看不到彻底删除按钮',
 );
 await screenshot('15-trash-child');
-await clickText('恢复', '.document-card button');
+await clickText('恢复', '.book-card button');
 await waitFor(
-  `document.querySelectorAll('.document-card').length === 0`,
+  `document.querySelectorAll('.book-card').length === 0`,
   '回收站清空',
 );
 await clickText('←', '.icon-button');
@@ -561,7 +555,7 @@ const draftId = await evaluate(`(async () => {
 await clickInCard(title, '.card-delete');
 await clickModal('删除');
 await waitFor(
-  `![...document.querySelectorAll('.document-card')].some((card) => card.innerText.includes(${JSON.stringify(title)}))`,
+  `![...document.querySelectorAll('.book-card')].some((card) => card.innerText.includes(${JSON.stringify(title)}))`,
   '成品再次从书架消失',
 );
 await waitFor(
@@ -609,7 +603,7 @@ await screenshot('18c-fees-history');
 await clickText('←', '.icon-button');
 await waitFor(`Boolean(document.querySelector('.shelf-hero'))`, '回到书架');
 
-await clickInCard('爸爸看到的草稿', '.document-card-main');
+await clickInCard('爸爸看到的草稿', '.book-cover');
 await waitFor(`Boolean(document.querySelector('.writing-page'))`, '打开草稿');
 await waitFor(
   `document.querySelector('.editor-textarea')?.readOnly === true`,
@@ -635,10 +629,10 @@ await waitFor(
   '爸爸看到彻底删除按钮',
 );
 await screenshot('17-trash-parent');
-await clickText('彻底删除', '.document-card button');
+await clickText('彻底删除', '.book-card button');
 await clickModal('彻底删除');
 await waitFor(
-  `document.querySelectorAll('.document-card').length === 0`,
+  `document.querySelectorAll('.book-card').length === 0`,
   '回收站清空',
 );
 

@@ -4,6 +4,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { api } from '../lib/api';
 import type { VersionSummary } from '../lib/types';
 import { documentTitle, formatDateTime, versionKindLabel } from '../lib/format';
+import { coverTone } from '../lib/visual';
 import { Avatar } from '../components/Avatar';
 import { Modal } from '../components/Modal';
 
@@ -93,7 +94,7 @@ export function HistoryPage() {
   const document = documentQuery.data.document;
 
   return (
-    <div className="page history-page">
+    <div className={`page history-page cover-${coverTone(document.id)}`}>
       <header className="page-header">
         <button className="icon-button" onClick={() => navigate(`/doc/${document.id}`)}>
           ←

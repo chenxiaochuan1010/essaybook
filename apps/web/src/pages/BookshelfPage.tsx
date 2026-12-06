@@ -4,7 +4,9 @@ import { useNavigate } from 'react-router-dom';
 import { api } from '../lib/api';
 import type { DocumentSummary } from '../lib/types';
 import { documentTitle, formatMoney, formatRelative } from '../lib/format';
+import { coverTone } from '../lib/visual';
 import { StatusBadge } from '../components/StatusBadge';
+import { CoverMotif, SparkleIcon, SunIcon } from '../components/Doodles';
 import { Avatar } from '../components/Avatar';
 import { Modal } from '../components/Modal';
 import { EmptySheet } from '../components/EmptySheet';
@@ -100,15 +102,21 @@ export function BookshelfPage() {
   return (
     <div className="page bookshelf-page">
       <section className="shelf-hero">
-        <div>
-          <h1>{isAuthor ? '我的作文' : '家里的作文'}</h1>
+        <div className="shelf-hero-copy">
+          <span className="shelf-kicker">
+            <SunIcon className="kicker-icon" />
+            {greeting()}，{userName}
+          </span>
+          <h1>
+            {isAuthor ? '我的书架' : '家里的书架'}
+            <SparkleIcon className="hero-sparkle" />
+          </h1>
           <p className="shelf-subtitle">
-            {greeting()}，{userName}。
             {list.length > 0
-              ? ` 书架上有 ${list.length} 篇作文${
+              ? `书架上有 ${list.length} 篇作文${
                   finishedCount > 0 ? `，其中 ${finishedCount} 篇已经完成` : ''
                 }。`
-              : ' 还没有作文，写下第一篇吧。'}
+              : '还没有作文，写下第一篇吧。'}
           </p>
         </div>
         {list.length > 0 && isAuthor && (
@@ -336,59 +344,61 @@ function DocumentCard({
   const pending = document.status === 'in_review' && document.pendingSubmissions > 0;
   const canReview = document.status === 'in_review' && role !== 'author';
   const canDelete = document.status !== 'in_review';
+  const cover = coverTone(document.id);
+  // 卡片摘要是一段连续的文字，换行和首行缩进在这里只会制造空洞。
+  const excerpt = document.excerpt.replace(/\s+/g, ' ').trim();
 
   return (
-    <article className="document-card">
-      <button className="document-card-main" onClick={onOpen}>
-        <div className="document-card-top">
+    <article className={`book-card cover-${cover}`}>
+      <button className="book-cover" onClick={onOpen}>
+        <span className="book-spine" aria-hidden="true" />
+        <div className="book-top">
           <StatusBadge document={document} />
-          <span className="document-time">{formatRelative(document.updatedAt)}</span>
+          <span className="book-time">{formatRelative(document.updatedAt)}</span>
         </div>
-        <h2>{documentTitle(document.title)}</h2>
-        <p className="document-excerpt">
-          {document.excerpt.trim() || '还没有开始写……'}
-        </p>
-        <div className="document-meta">
-          <span>{document.charCount} 字</span>
-          <span>·</span>
-          <span>{document.versionCount} 个版本</span>
-          {document.status === 'final' && document.publishNumber ? (
-            <>
-              <span>·</span>
-              <span>第 {document.publishNumber} 篇</span>
-            </>
-          ) : null}
-        </div>
+        <h2 className="book-title">{documentTitle(document.title)}</h2>
+        <span className="book-motif" aria-hidden="true">
+          <CoverMotif tone={cover} />
+        </span>
+        <span className="book-meta">
+          {document.charCount} 字 · {document.versionCount} 个版本
+          {document.status === 'final' && document.publishNumber
+            ? ` · 第 ${document.publishNumber} 篇`
+            : ''}
+        </span>
       </button>
 
-      <footer className="document-card-foot">
-        <div className="document-owner">
-          <Avatar name={document.ownerName} color={document.ownerColor} size="sm" />
-          <span>{document.ownerName}</span>
-        </div>
-        <div className="document-card-actions">
-          {canDelete && (
-            <button className="card-delete" onClick={onDelete} aria-label="删除作文">
-              删除
-            </button>
-          )}
-          {canReview && (
-            <button className="btn btn-small btn-ghost" onClick={onReview}>
-              去修订
-            </button>
-          )}
-          {pending && !canReview && (
-            <button className="btn btn-small btn-ghost" onClick={onResolve}>
-              去处理 {document.pendingSubmissions} 份修订
-            </button>
-          )}
-          {document.status === 'final' && (
-            <button className="btn btn-small btn-ghost" onClick={onOpen}>
-              查看成品
-            </button>
-          )}
-        </div>
-      </footer>
+      <div className="book-info">
+        <p className="book-excerpt">{excerpt || '还没有开始写……'}</p>
+        <footer className="book-foot">
+          <div className="document-owner">
+            <Avatar name={document.ownerName} color={document.ownerColor} size="sm" />
+            <span>{document.ownerName}</span>
+          </div>
+          <div className="document-card-actions">
+            {canDelete && (
+              <button className="card-delete" onClick={onDelete} aria-label="删除作文">
+                删除
+              </button>
+            )}
+            {canReview && (
+              <button className="btn btn-small btn-ghost" onClick={onReview}>
+                去修订
+              </button>
+            )}
+            {pending && !canReview && (
+              <button className="btn btn-small btn-ghost" onClick={onResolve}>
+                去处理 {document.pendingSubmissions} 份修订
+              </button>
+            )}
+            {document.status === 'final' && (
+              <button className="btn btn-small btn-ghost" onClick={onOpen}>
+                查看成品
+              </button>
+            )}
+          </div>
+        </footer>
+      </div>
     </article>
   );
 }

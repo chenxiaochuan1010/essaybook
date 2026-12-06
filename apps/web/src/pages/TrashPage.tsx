@@ -4,6 +4,9 @@ import { useNavigate } from 'react-router-dom';
 import { api } from '../lib/api';
 import type { DocumentSummary } from '../lib/types';
 import { documentTitle, formatRelative } from '../lib/format';
+import { coverTone } from '../lib/visual';
+import { Avatar } from '../components/Avatar';
+import { CoverMotif } from '../components/Doodles';
 import { Modal } from '../components/Modal';
 
 export function TrashPage() {
@@ -36,7 +39,7 @@ export function TrashPage() {
   });
 
   return (
-    <div className="page">
+    <div className="page trash-page">
       <header className="page-header">
         <button className="icon-button" onClick={() => navigate('/')}>
           ←
@@ -59,48 +62,66 @@ export function TrashPage() {
       )}
 
       <div className="document-grid">
-        {trash.data?.documents.map((document) => (
-          <article className="document-card" key={document.id}>
-            <div className="document-card-main">
-              <div className="document-card-top">
-                <span className="badge badge-muted">已删除</span>
-                <span className="document-time">
-                  {formatRelative(document.deletedAt ?? document.updatedAt)}
+        {trash.data?.documents.map((document) => {
+          const cover = coverTone(document.id);
+          const excerpt = document.excerpt.replace(/\s+/g, ' ').trim();
+
+          return (
+            <article
+              className={`book-card cover-${cover} is-trashed`}
+              key={document.id}
+            >
+              <div className="book-cover">
+                <span className="book-spine" aria-hidden="true" />
+                <div className="book-top">
+                  <span className="status-chip status-draft">已删除</span>
+                  <span className="book-time">
+                    {formatRelative(document.deletedAt ?? document.updatedAt)}
+                  </span>
+                </div>
+                <h2 className="book-title">{documentTitle(document.title)}</h2>
+                <span className="book-motif" aria-hidden="true">
+                  <CoverMotif tone={cover} />
+                </span>
+                <span className="book-meta">
+                  {document.charCount} 字
+                  {document.publishNumber ? ` · 第 ${document.publishNumber} 篇` : ''}
                 </span>
               </div>
-              <h2>{documentTitle(document.title)}</h2>
-              <p className="document-excerpt">{document.excerpt || '（空白）'}</p>
-              <div className="document-meta">
-                <span>{document.charCount} 字</span>
-                {document.publishNumber ? (
-                  <>
-                    <span>·</span>
-                    <span>第 {document.publishNumber} 篇</span>
-                  </>
-                ) : null}
+
+              <div className="book-info">
+                <p className="book-excerpt">{excerpt || '（空白）'}</p>
+                <footer className="book-foot">
+                  <div className="document-owner">
+                    <Avatar
+                      name={document.ownerName}
+                      color={document.ownerColor}
+                      size="sm"
+                    />
+                    <span>{document.ownerName}</span>
+                  </div>
+                  <div className="document-card-actions">
+                    <button
+                      className="btn btn-small btn-ghost"
+                      onClick={() => restore.mutate(document.id)}
+                      disabled={restore.isPending}
+                    >
+                      恢复
+                    </button>
+                    {canPurge && (
+                      <button
+                        className="btn btn-small btn-danger"
+                        onClick={() => setPurgeTarget(document)}
+                      >
+                        彻底删除
+                      </button>
+                    )}
+                  </div>
+                </footer>
               </div>
-            </div>
-            <footer className="document-card-foot is-actions-only">
-              <div className="document-card-actions">
-                <button
-                  className="btn btn-small btn-ghost"
-                  onClick={() => restore.mutate(document.id)}
-                  disabled={restore.isPending}
-                >
-                  恢复
-                </button>
-                {canPurge && (
-                  <button
-                    className="btn btn-small btn-danger"
-                    onClick={() => setPurgeTarget(document)}
-                  >
-                    彻底删除
-                  </button>
-                )}
-              </div>
-            </footer>
-          </article>
-        ))}
+            </article>
+          );
+        })}
       </div>
 
       {restore.isError && (
